@@ -1,0 +1,11 @@
+{
+    "name": "quickjs-wasm-vm",
+    "version": "1.0.0",
+    "private": true,
+    "description": "Polymorphic QuickJS WASM VM with encrypted bytecode execution",
+    "scripts": {
+        "build": "node scripts/build.js",
+        "compile": "node scripts/compile.js",
+        "clean": "make clean"
+    }
+}
