@@ -1,0 +1,21 @@
+# Build output
+build/
+
+# Emscripten cache
+.emscripten_cache/
+
+# Node
+node_modules/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Compiled bytecode (generated, not committed)
+*.qjsc
