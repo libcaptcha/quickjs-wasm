@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-/**
- * compile.js - Compile JS source to encrypted bytecode bundle
- *
- * Reads a build manifest to get the decrypt key, compiles
- * JS to QuickJS bytecode, encrypts with ChaCha20, and
- * writes a .vmbc bundle.
- *
- * Usage:
- *   node scripts/compile.js <input.js> \
- *     [--manifest path] [--out file] [--key hex]
- */
-
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -18,8 +6,6 @@ const { execSync, execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const BUILD = path.join(ROOT, 'build');
-
-/* ---- CLI args ---- */
 
 let inputFile = null;
 let outFile = null;
@@ -39,8 +25,6 @@ if (!inputFile) {
     process.exit(1);
 }
 
-/* ---- Resolve decrypt key ---- */
-
 function getKey() {
     if (keyHex) return Buffer.from(keyHex, 'hex');
     if (fs.existsSync(manifestPath)) {
@@ -50,8 +34,6 @@ function getKey() {
     console.error('[compile] No key: provide --key or --manifest');
     process.exit(1);
 }
-
-/* ---- Build qjsc if needed ---- */
 
 function findQjsc() {
     const qjsDir = path.join(ROOT, 'vendor', 'quickjs');
@@ -72,23 +54,16 @@ function findQjsc() {
     return qjsc;
 }
 
-/* ---- Compile JS → bytecode ---- */
-
 function compileToBytecode(jsFile) {
     const qjsc = findQjsc();
-    const bcFile = path.join(BUILD, path.basename(jsFile, '.js') + '.bc');
 
     fs.mkdirSync(BUILD, { recursive: true });
 
-    /* qjsc -e outputs a C file with bytecode array.
-       We use -o to produce a binary with embedded bc,
-       but simpler: use qjs --compile */
     const cFile = path.join(BUILD, '_bc_tmp.c');
     execFileSync(qjsc, ['-e', '-o', cFile, jsFile], {
         stdio: 'inherit',
     });
 
-    /* Parse the C file to extract the byte array */
     const cSrc = fs.readFileSync(cFile, 'utf8');
     const match = cSrc.match(/\{([\s\S]*?)\};/);
     if (!match) {
@@ -106,10 +81,7 @@ function compileToBytecode(jsFile) {
     return Buffer.from(bytes);
 }
 
-/* ---- ChaCha20 encrypt (matches C implementation) ---- */
-
 function chacha20Encrypt(plaintext, key, nonce) {
-    /* Node crypto uses chacha20 via createCipheriv */
     const counter = Buffer.alloc(4);
     counter.writeUInt32LE(1, 0);
     const iv = Buffer.concat([counter, nonce]);
@@ -118,14 +90,10 @@ function chacha20Encrypt(plaintext, key, nonce) {
     return Buffer.concat([cipher.update(plaintext), cipher.final()]);
 }
 
-/* ---- Build bundle ---- */
-
 function buildBundle(bytecode, key) {
     const nonce = crypto.randomBytes(12);
     const ct = chacha20Encrypt(bytecode, key, nonce);
 
-    /* VMBC format:
-       [4B magic LE][4B bc_len LE][12B nonce][ct] */
     const magic = Buffer.alloc(4);
     magic.writeUInt32LE(0x564d4243, 0);
 
@@ -134,8 +102,6 @@ function buildBundle(bytecode, key) {
 
     return Buffer.concat([magic, lenBuf, nonce, ct]);
 }
-
-/* ---- Main ---- */
 
 function main() {
     const key = getKey();
